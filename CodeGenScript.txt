@@ -1,0 +1,196 @@
+You are an expert .NET architect. Create a Visual Studio solution named "StudentAthleteScout" using C# and .NET 9 (net9.0). Use Clean Architecture with separate projects for Domain, Application, Infrastructure, Web (MVC), Api (Web API), and Mobile (.NET MAUI). Use SQL Server with EF Core. Use JWT authentication via ASP.NET Core Identity + Microsoft Identity platform (Microsoft.Identity.Web where relevant). Include SignalR for 1:1 chat and group notifications. Include geolocation-triggered notifications (via SMS and/or Email) with provider-agnostic abstractions and a reference implementation. Provide generic auth pages with **role-based layouts** for **StudentAthlete** and **Recruiter**.
+
+### Requirements
+- **.NET**: .NET 9 across server projects; .NET MAUI for mobile (Android/iOS).
+- **Architecture**: Clean Architecture (Domain, Application, Infrastructure, API, Web, Mobile), CQRS with MediatR, Validation with FluentValidation, Mapping with AutoMapper.
+- **Database**: SQL Server (EF Core Code First, migrations).
+- **Auth**:
+  - ASP.NET Core Identity for local user store (SQL Server), with JWT bearer tokens issued by the API.
+  - Use `Microsoft.AspNetCore.Authentication.JwtBearer`.
+  - Optionally support Microsoft Entra ID (Azure AD) via `Microsoft.Identity.Web` (commented-out configuration).
+  - Roles: `StudentAthlete`, `Recruiter`, `Admin`.
+- **Real-time**: SignalR for:
+  - 1:1 chat (conversation-based groups).
+  - Group broadcast (e.g., by sport, school, recruiter org).
+- **Notifications**:
+  - Abstractions: `IEmailSender`, `ISmsSender`, `IPushSender` (optional), `INotificationService`.
+  - Implement an example provider (e.g., SMTP via `MailKit` or `System.Net.Mail` and a mock SMS provider). Keep providers swappable (DI).
+  - Geolocation-triggered notifications: background hosted service checks users’ geofences (radius in km) and sends SMS/Email to affected cohorts.
+- **Web UI**: ASP.NET Core MVC:
+  - Generic registration & login pages.
+  - Different **layouts/themes** and dashboard Areas for `StudentAthlete` and `Recruiter` (e.g., `/Athlete` and `/Recruiter` Areas).
+- **Mobile**: .NET MAUI app:
+  - Login (JWT), profile pages, chat (SignalR client), location permission + periodic location updates to API, receive group announcements.
+- **Testing**: Unit tests (Domain, Application), Integration tests (API).
+- **Dev UX**: Swagger/OpenAPI for API, Serilog logging, `appsettings.json` with placeholders, `global.json` to pin SDK if needed.
+
+### Solution & folder structure
+Create this structure:
+
+StudentAthleteScout/
+├─ global.json
+├─ .editorconfig
+├─ README.md
+├─ src/
+│  ├─ StudentAthleteScout.Domain/
+│  │  ├─ Entities/ (User, Profile, StudentAthleteProfile, RecruiterProfile, Sport, Opportunity, Application, Conversation, Message, Notification, Geofence, Organization, School, Company)
+│  │  ├─ ValueObjects/ (Email, PhoneNumber, Location, GeoRadius)
+│  │  ├─ Enums/ (SportType, NotificationChannel)
+│  │  ├─ Events/
+│  │  ├─ Interfaces/ (IAggregateRoot, IHasDomainEvents)
+│  │  └─ Domain.csproj
+│  ├─ StudentAthleteScout.Application/
+│  │  ├─ Abstractions/ (IUnitOfWork, ICurrentUser, IDateTime, IEmailSender, ISmsSender, INotificationService, IGeoService)
+│  │  ├─ Common/ (Behaviors for validation, logging, performance)
+│  │  ├─ DTOs/
+│  │  ├─ Features/
+│  │  │  ├─ Auth/ (Register, Login, Refresh)
+│  │  │  ├─ Profiles/ (Get/Update)
+│  │  │  ├─ Chat/ (CreateConversation, SendMessage, GetMessages)
+│  │  │  ├─ Notifications/ (SendToGroup, SendToUser, SubscribeGeofence)
+│  │  │  ├─ Opportunities/ (CRUD, Search, Apply)
+│  │  ├─ Mapping/
+│  │  ├─ Validators/
+│  │  └─ Application.csproj
+│  ├─ StudentAthleteScout.Infrastructure/
+│  │  ├─ Persistence/ (DbContext, Configurations, Seed)
+│  │  ├─ Identity/ (AspNetCore Identity store, JWT issuing)
+│  │  ├─ Notifications/ (Email/SMS providers)
+│  │  ├─ Geo/ (Geo distance calculations)
+│  │  ├─ Realtime/ (SignalR setup extensions)
+│  │  ├─ Extensions/ (DI registrations)
+│  │  └─ Infrastructure.csproj
+│  ├─ StudentAthleteScout.Api/
+│  │  ├─ Controllers/ (AuthController, ChatController, NotificationsController, ProfilesController, OpportunitiesController, GeoController)
+│  │  ├─ Hubs/ (ChatHub.cs, NotificationsHub.cs)
+│  │  ├─ Filters/
+│  │  ├─ Program.cs (minimal builder pattern)
+│  │  ├─ appsettings.json (ConnectionStrings: DefaultConnection; Jwt: Issuer, Audience, Key)
+│  │  └─ StudentAthleteScout.Api.csproj
+│  ├─ StudentAthleteScout.Web/  (ASP.NET Core MVC)
+│  │  ├─ Areas/
+│  │  │  ├─ Athlete/ (Controllers, Views, Views/Shared/_Layout.Athlete.cshtml)
+│  │  │  └─ Recruiter/ (Controllers, Views, Views/Shared/_Layout.Recruiter.cshtml)
+│  │  ├─ Controllers/ (Home, Account)
+│  │  ├─ Views/ (Shared/_Layout.cshtml, Account/Login.cshtml, Account/Register.cshtml)
+│  │  ├─ wwwroot/
+│  │  ├─ Program.cs
+│  │  └─ StudentAthleteScout.Web.csproj
+│  ├─ StudentAthleteScout.Mobile/ (MAUI)
+│  │  ├─ Views/ (LoginPage, ChatPage, Dashboard)
+│  │  ├─ ViewModels/
+│  │  ├─ Services/ (ApiClient, AuthService, ChatService (SignalR), LocationService)
+│  │  ├─ Platforms/ (Android/iOS)
+│  │  └─ StudentAthleteScout.Mobile.csproj
+│  └─ StudentAthleteScout.Build/ (optional shared analyzers/config)
+└─ tests/
+   ├─ StudentAthleteScout.Tests.Unit/
+   └─ StudentAthleteScout.Tests.Integration/
+
+### Project references
+- Api → Application, Infrastructure, Domain
+- Web → Application, Infrastructure (not Domain directly)
+- Application → Domain
+- Infrastructure → Application, Domain
+- Mobile → none (client-only; uses HTTP + SignalR to Api)
+- Tests reference their targets accordingly.
+
+### Key packages (add via PackageReference)
+**Domain**: (usually none)
+**Application**:
+- MediatR.Extensions.Microsoft.DependencyInjection
+- FluentValidation
+- AutoMapper.Extensions.Microsoft.DependencyInjection
+
+**Infrastructure**:
+- Microsoft.EntityFrameworkCore.SqlServer
+- Microsoft.EntityFrameworkCore.Design
+- Microsoft.AspNetCore.Identity.EntityFrameworkCore
+- Microsoft.AspNetCore.Identity.UI
+- Microsoft.Extensions.Identity.Core
+- Microsoft.AspNetCore.Authentication.JwtBearer
+- Microsoft.IdentityModel.Tokens
+- Microsoft.Identity.Web (commented usage for Entra ID)
+- Serilog.Extensions.Hosting, Serilog.Sinks.Console
+- MailKit (for SMTP email) OR use System.Net.Mail
+- (Optional) Azure.Communication.Email / Azure.Communication.Sms (keep behind abstractions)
+
+**Api**:
+- Swashbuckle.AspNetCore
+- Microsoft.AspNetCore.SignalR
+- Microsoft.AspNetCore.Authentication.JwtBearer
+- Serilog.AspNetCore
+
+**Web**:
+- Microsoft.AspNetCore.Identity.UI
+- Microsoft.AspNetCore.Authentication.Cookies
+- Microsoft.Identity.Web.UI (optional if Entra integration)
+
+**Mobile**:
+- CommunityToolkit.Mvvm
+- Microsoft.AspNetCore.SignalR.Client
+- Refit or plain HttpClient
+- Plugin for secure storage if needed (built-in Essentials)
+- MAUI Essentials (Geolocation)
+
+**Tests**:
+- xunit, FluentAssertions, Microsoft.AspNetCore.Mvc.Testing
+
+### Auth setup (high level)
+- Use ASP.NET Core Identity with `ApplicationUser : IdentityUser`.
+- EF Core DbContext extends `IdentityDbContext<ApplicationUser>`.
+- Configure JWT Bearer in API:
+  - Issuer, Audience, Symmetric Key from `appsettings.json`.
+  - Issue tokens on login, include role claims.
+- Seed default roles (`StudentAthlete`, `Recruiter`, `Admin`).
+- Web app uses cookie auth to call API, or directly calls API with JWT (choose one; scaffold cookie + API calls).
+- (Optional) Include commented config for Microsoft.Identity.Web to support Entra ID later.
+
+### SignalR
+- `ChatHub` for 1:1 conversations:
+  - Groups based on `conversationId`.
+  - Methods: `JoinConversation(conversationId)`, `SendMessage(conversationId, content)`.
+- `NotificationsHub` for group announcements (e.g., sport-specific, organization-specific, or role-based groups).
+
+### Geolocation notifications
+- Domain: `Geofence { UserId, Center(Location), RadiusKm }`.
+- Background Hosted Service checks active geofences periodically:
+  - For each event/opportunity with a location, find users within radius (Haversine distance).
+  - Send via `INotificationService` (which calls `IEmailSender` and/or `ISmsSender` based on user preferences).
+- Provide an endpoint to update current device location (mobile posts coordinates).
+
+### Web UI
+- Generic `Account` pages for Register/Login.
+- Areas:
+  - `/Athlete` with `_Layout.Athlete.cshtml`
+  - `/Recruiter` with `_Layout.Recruiter.cshtml`
+  - Authorize controllers by role.
+
+### Mobile
+- Login form calls API `/api/auth/login`, stores JWT securely.
+- SignalR client connects to `ChatHub` with JWT.
+- Location permission; periodically POST `/api/geo/location`.
+- Simple Chat UI and feed of group announcements.
+
+### EF Core
+- Migrations in Infrastructure (or Api) project; ensure proper Design-time factory.
+- Default connection string name: `DefaultConnection` targeting SQL Server.
+
+### Deliverables
+1) Complete solution and projects with the folders above.
+2) Properly wired DI in Api `Program.cs`:
+   - AddDbContext (SQL Server)
+   - AddIdentity
+   - AddAuthentication(JWT)
+   - AddAuthorization with roles
+   - AddSignalR
+   - AddMediatR, AutoMapper, FluentValidation
+   - AddHostedService for geofence worker
+3) Swagger enabled with JWT auth support.
+4) Seed data: default admin, at least one athlete and one recruiter test account.
+5) README with:
+   - Prereqs (SQL Server, .NET 9 SDK, MAUI workload)
+   - Setup steps (migrations, run Api/Web, mobile configuration)
+6) Example `.http` file or Postman collection for auth/login and chat endpoints.
+
+Use best practices: nullable enabled, analyzers, `implicit usings`, `TreatWarningsAsErrors` in CI configuration (optional). Keep secrets out of source; use User Secrets or environment variables for JWT key in development.
