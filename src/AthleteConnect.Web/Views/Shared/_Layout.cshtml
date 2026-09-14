@@ -1,4 +1,8 @@
-﻿<!DOCTYPE html>
+﻿@inject IConfiguration Configuration
+@{
+    var siteKey = Configuration.GetSection("GoogleRecaptcha").GetSection("Sitekey").Value ?? "";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -8,6 +12,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/AthleteConnect.Web.styles.css" asp-append-version="true" />
+    <script src="https://www.google.com/recaptcha/api.js?render=@siteKey"></script>
 </head>
 <body>
     <header>
@@ -55,8 +60,25 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    <script type="text/javascript" src="https://www.google.com/recaptcha/api.js"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
+<script>
+    $('form').submit(function (e) {
+        e.preventDefault();
+        grecaptcha.ready(function () {
+            grecaptcha.execute('@siteKey', { action: 'Register' }).then(function (token) {
+                $.getJSON("/Account/Verify?token=" + token,
+                    function (data) {
+                        if (data) {
+                            $('form').unbind('submit').submit();
+                        }
+                        else {
+                            document.location="@Url.Action("Error", "Home")";
+                        }
+                    });
+            });
+        });
+    });
+</script>

@@ -1,4 +1,5 @@
-﻿using AthleteConnect.Infrastructure.Identity;
+﻿using AthleteConnect.Application.Models.Auth;
+using AthleteConnect.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -23,14 +24,11 @@ namespace AthleteConnect.Api.Controllers
             _jwt = jwt;
         }
 
-        public record RegisterRequest(string Email, string Password, string Role); // "StudentAthlete" | "Recruiter"
-        public record LoginRequest(string Email, string Password);
-        public record TokenResponse(string AccessToken);
-
         [HttpPost("register")]
         [AllowAnonymous]
         public async Task<IActionResult> Register(RegisterRequest request)
         {
+            
             var user = new ApplicationUser { UserName = request.Email, Email = request.Email };
             var result = await _users.CreateAsync(user, request.Password);
             if (!result.Succeeded)
@@ -45,7 +43,7 @@ namespace AthleteConnect.Api.Controllers
 
         [HttpPost("login")]
         [AllowAnonymous]
-        public async Task<ActionResult<TokenResponse>> Login(LoginRequest request)
+        public async Task<IActionResult> Login(LoginRequest request)
         {
             var user = await _users.FindByEmailAsync(request.Email);
             if (user is null) return Unauthorized();
@@ -55,7 +53,7 @@ namespace AthleteConnect.Api.Controllers
 
             var roles = await _users.GetRolesAsync(user);
             var token = _jwt.CreateToken(user.Id, user.UserName!, user.Email, roles);
-            return new TokenResponse(token);
+            return Ok(new TokenResponse(token));
         }
     }
 }

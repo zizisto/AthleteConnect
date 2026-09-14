@@ -16,7 +16,6 @@ namespace AthleteConnect.Infrastructure.Identity
             Description = description;
             NormalizedName = name.ToUpperInvariant();
         }
-        public virtual ICollection<ApplicationUserRole> UserRoles { get; set; } = default!;
         public string Description { get; set; }
         public bool IsDeleted { get; set; }
         public string? IpAddress { get; set; }

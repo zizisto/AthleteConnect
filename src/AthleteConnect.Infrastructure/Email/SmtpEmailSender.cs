@@ -22,24 +22,30 @@ namespace AthleteConnect.Infrastructure.Email
 
         public async Task SendEmailAsync(string to, string subject, string body)
         {
-            var smtpSection = _config.GetSection("Smtp");
-            var smtpClient = new SmtpClient(smtpSection["Host"])
+            try
             {
-                Port = int.Parse(smtpSection["Port"]),
-                Credentials = new NetworkCredential(smtpSection["Username"], smtpSection["Password"]),
-                EnableSsl = true,
-            };
+                using var client = new SmtpClient(_config["Smtp:Host"])
+                {
+                    Port = int.Parse(_config["Smtp:Port"]),
+                    Credentials = new NetworkCredential(_config["Smtp:Username"], _config["Smtp:Password"]),
+                    EnableSsl = true
+                };
 
-            var mailMessage = new MailMessage
+                var mailMessage = new MailMessage
+                {
+                    From = new MailAddress(_config["Smtp:From"]),
+                    Subject = subject,
+                    Body = body,
+                    IsBodyHtml = false,
+                };
+                mailMessage.To.Add(to);
+
+                await client.SendMailAsync(mailMessage);
+            }
+            catch (Exception ex)
             {
-                From = new MailAddress(smtpSection["From"]),
-                Subject = subject,
-                Body = body,
-                IsBodyHtml = false,
-            };
-            mailMessage.To.Add(to);
-
-            await smtpClient.SendMailAsync(mailMessage);
+                Console.WriteLine(ex);
+            }
         }
     }
 }

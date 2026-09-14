@@ -1,4 +1,5 @@
 ﻿using AthleteConnect.Application.Handlers.RegistrationHandlers;
+using AthleteConnect.Application.Interfaces.Recaptcha;
 using AthleteConnect.Application.Interfaces.SystemServices;
 using AthleteConnect.Application.Models.RegistrationHandlers;
 using AthleteConnect.Application.Models.ResendHandlers;
@@ -6,28 +7,37 @@ using AthleteConnect.Infrastructure.Identity;
 using AthleteConnect.Infrastructure.Services.System;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using reCAPTCHA.AspNetCore;
 
 namespace AthleteConnect.Web.Controllers
 {
     public class AccountController : Controller
     {
         private readonly IUserService _userService;
-        private readonly CaptchaService _captchaService;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IEmailSender _emailSender;
         private readonly IConfiguration _config;
+        private IRecaptchaExtension _recaptcha;
 
         public AccountController(IUserService userService,
-            CaptchaService captchaService,
             UserManager<ApplicationUser> userManager,
             IEmailSender emailSender,
-            IConfiguration config)
+            IConfiguration config,
+            IRecaptchaExtension recaptcha)
         {
             _userService = userService;
-            _captchaService = captchaService;
             _userManager = userManager;
             _emailSender = emailSender;
             _config = config;
+            _recaptcha = recaptcha;
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> Verify(string token)
+        {
+            var verified = await _recaptcha.VerifyAsync(token);
+
+            return Json(verified);
         }
 
         [HttpGet]
@@ -39,17 +49,7 @@ namespace AthleteConnect.Web.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Register(RegisterUserRequest model)
-        {
-            if (!ModelState.IsValid)
-                return View(model);
-
-            var captchaValid = await _captchaService.VerifyTokenAsync(model.CaptchaToken, "register");
-            if (!captchaValid)
-            {
-                ModelState.AddModelError(string.Empty, "CAPTCHA validation failed.");
-                return View(model);
-            }
-
+        {            
             try
             {
                 await _userService.RegisterAsync(model);

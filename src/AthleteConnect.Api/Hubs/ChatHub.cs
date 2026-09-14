@@ -11,7 +11,7 @@ namespace AthleteConnect.Api.Hubs
             await Groups.AddToGroupAsync(Context.ConnectionId, conversationId);
         }
 
-        public async Task SendMessage(string conversationId, string message)
+        public async Task SendGroupMessage(string conversationId, string message)
         {
             // TODO: Persist message via Application layer before broadcasting
             await Clients.Group(conversationId).SendAsync("ReceiveMessage", new
@@ -22,5 +22,11 @@ namespace AthleteConnect.Api.Hubs
                 at = DateTime.UtcNow
             });
         }
+
+        public async Task SendMessage(Guid userId, string message)
+        {
+            await Clients.All.SendAsync("ReceiveMessage", userId, message);
+        }
+
     }
 }

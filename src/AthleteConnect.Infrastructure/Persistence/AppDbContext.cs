@@ -1,4 +1,5 @@
 ﻿using AthleteConnect.Domain.Entities.Contacts;
+using AthleteConnect.Domain.Entities.Events;
 using AthleteConnect.Domain.Entities.Messaging;
 using AthleteConnect.Domain.Interfaces;
 using AthleteConnect.Infrastructure.EntityConfigurations;
@@ -17,7 +18,8 @@ namespace AthleteConnect.Infrastructure.Persistence
         // public DbSet<Conversation> Conversations => Set<Conversation>();
         public DbSet<Message> Messages => Set<Message>();
         public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
-        // public DbSet<Geofence> Geofences => Set<Geofence>();
+        public DbSet<EventInterest> EventInterests => Set<EventInterest>();
+        //public DbSet<Geofence> Geofences => Set<Geofence>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

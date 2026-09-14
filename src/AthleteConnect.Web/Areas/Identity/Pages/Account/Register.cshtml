@@ -13,14 +13,14 @@
             <hr />
             <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
             <div class="form-floating mb-3">
-                <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                <label asp-for="Input.Email">Email</label>
-                <span asp-validation-for="Input.Email" class="text-danger"></span>
+                <input asp-for="Input.FirstName" class="form-control" autocomplete="firstname" aria-required="true" placeholder="firstname" />
+                <label asp-for="Input.FirstName">FirstName</label>
+                <span asp-validation-for="Input.FirstName" class="text-danger"></span>
             </div>
             <div class="form-floating mb-3">
-                <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
-                <label asp-for="Input.Email">Email</label>
-                <span asp-validation-for="Input.Email" class="text-danger"></span>
+                <input asp-for="Input.LastName" class="form-control" autocomplete="lastname" aria-required="true" placeholder="lastname" />
+                <label asp-for="Input.LastName">LastName</label>
+                <span asp-validation-for="Input.LastName" class="text-danger"></span>
             </div>
             <div class="form-floating mb-3">
                 <input asp-for="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
@@ -37,16 +37,29 @@
                 <label asp-for="Input.ConfirmPassword">Confirm Password</label>
                 <span asp-validation-for="Input.ConfirmPassword" class="text-danger"></span>
             </div>
-
-            <!-- Google reCAPTCHA -->
-            <div class="form-group">
-                <div class="g-recaptcha" data-sitekey="6LdwW-MrAAAAAAE21ARd_EZ4bEdZdbRNbgCi7HSc"></div>
+            <div class="form-floating mb-3">
+                <select asp-for="Input.Role" class="form-select" aria-required="true">
+                    <option value="">Select a role</option>
+                    @foreach (var role in Enum.GetValues(typeof(AthleteConnect.Domain.Enums.Roles)))
+                    {
+                        if ((AthleteConnect.Domain.Enums.Roles)role == AthleteConnect.Domain.Enums.Roles.Admin
+                        || (AthleteConnect.Domain.Enums.Roles)role == AthleteConnect.Domain.Enums.Roles.Manager)
+                        {
+                            continue; // Skip excluded roles
+                        }
+                        var roleName = Enum.GetName(typeof(AthleteConnect.Domain.Enums.Roles), role);
+                        var displayAttr = typeof(AthleteConnect.Domain.Enums.Roles)
+                        .GetMember(roleName)[0]
+                        .GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.DisplayAttribute), false)
+                        .FirstOrDefault() as System.ComponentModel.DataAnnotations.DisplayAttribute;
+                        var displayName = displayAttr?.Name ?? roleName;
+                        <option value="@((int)role)">@displayName</option>
+                    }
+                </select>
+                <label asp-for="Input.Role">Role</label>
+                <span asp-validation-for="Input.Role" class="text-danger"></span>
             </div>
-
-            <button id="registerSubmit"
-                    data-sitekey="6LdwW-MrAAAAAAE21ARd_EZ4bEdZdbRNbgCi7HSc"
-                    data-callback='onSubmit' data-action='submit' 
-                    type="submit" class="w-100 btn btn-lg btn-primary">
+            <button id="registerSubmit" type="submit" class="w-100 btn btn-lg btn-primary">
                 Register
             </button>
         </form>
@@ -60,8 +73,10 @@
                 {
                     <div>
                         <p>
-                            There are no external authentication services configured. See this <a href="https://go.microsoft.com/fwlink/?LinkID=532715">article
-                            about setting up this ASP.NET application to support logging in via external services</a>.
+                            There are no external authentication services configured. See this <a href="https://go.microsoft.com/fwlink/?LinkID=532715">
+                                article
+                                about setting up this ASP.NET application to support logging in via external services
+                            </a>.
                         </p>
                     </div>
                 }
@@ -86,14 +101,3 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }
-
-
-<script>
-function () {
-            grecaptcha.execute('6LdwW-MrAAAAAAE21ARd_EZ4bEdZdbRNbgCi7HSc', { action: 'register' }).then(function (token) {
-            document.getElementById('g-recaptcha-response').value = token;
-        });
-    });
-</script>
-
-<input type="hidden" name="CaptchaToken" id="g-recaptcha-response" />

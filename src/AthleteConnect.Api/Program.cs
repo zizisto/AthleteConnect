@@ -1,3 +1,5 @@
+using AthleteConnect.Api.Middleware;
+using AthleteConnect.API.Middleware;
 using AthleteConnect.Application.Interfaces.Repositories;
 using AthleteConnect.Application.Interfaces.SystemServices;
 using AthleteConnect.Application.Services;
@@ -129,8 +131,8 @@ builder.Services.AddHealthChecks()
 
 builder.Services.AddHealthChecksUI(options =>
 {
-    options.SetEvaluationTimeInSeconds(30); // check every 30s
-    options.MaximumHistoryEntriesPerEndpoint(60);
+    options.SetEvaluationTimeInSeconds(3600); // check every 30s
+    options.MaximumHistoryEntriesPerEndpoint(3600);
     options.AddHealthCheckEndpoint("AthleteConnect API", "/health");
 })
 .AddInMemoryStorage();
@@ -140,8 +142,8 @@ builder.Services.AddSingleton<IHealthCheckPublisher, HealthCheckEmailPublisher>(
 
 builder.Services.Configure<HealthCheckPublisherOptions>(options =>
 {
-    options.Delay = TimeSpan.FromSeconds(10); // Initial delay
-    options.Period = TimeSpan.FromSeconds(30); // Frequency
+    options.Delay = TimeSpan.FromSeconds(60); // Initial delay
+    options.Period = TimeSpan.FromSeconds(3600); // Frequency
 });
 
 var app = builder.Build();
@@ -157,8 +159,12 @@ using (var scope = app.Services.CreateScope())
 {
     await IdentitySeeder.SeedAsync(scope.ServiceProvider);
 }
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Pipeline
+// Add this inside the Program.cs file, in the method where you configure the HTTP request pipeline (usually after app creation and before app.Run())
+
+app.UseGlobalExceptionHandler();
 app.UseSwagger();
 app.UseSwaggerUI();
 

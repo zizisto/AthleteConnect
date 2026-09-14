@@ -1,5 +1,6 @@
 using AthleteConnect.Application.Handlers.ContactMessageHandlers;
 using AthleteConnect.Application.Interfaces.Contacts;
+using AthleteConnect.Application.Interfaces.Recaptcha;
 using AthleteConnect.Application.Interfaces.Repositories;
 using AthleteConnect.Application.Interfaces.SystemServices;
 using AthleteConnect.Application.Services.AthleteConnect.Application.Services;
@@ -12,10 +13,9 @@ using AthleteConnect.Infrastructure.Persistence;
 using AthleteConnect.Infrastructure.Repository.Contacts;
 using AthleteConnect.Infrastructure.Services.Notification;
 using AthleteConnect.Infrastructure.Services.System;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 //using Microsoft.AspNetCore.Identity.UI.Services;
-using Microsoft.EntityFrameworkCore;
+using reCAPTCHA.AspNetCore;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -65,7 +65,8 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<INotificationService, SmtpNotificationService>(); // or MockSmsNotificationService
-builder.Services.AddHttpClient<CaptchaService>(); // for CAPTCHA verification
+
+
 builder.Services.AddScoped<IContactService, ContactService>();
 
 builder.Services.AddScoped<IContactMessageRepository, ContactMessageRepository>();
@@ -86,6 +87,16 @@ builder.Services.AddScoped<IContactHandler>(provider =>
     validation.SetNext(persistence).SetNext(email);
 
     return validation;
+});
+builder.Services.AddSingleton<IRecaptchaExtension, RecaptchaExtension>();
+
+var secretKey = builder.Configuration.GetValue<string>("GoogleRecaptcha:SecretKey");
+var siteKey = builder.Configuration.GetValue<string>("GoogleRecaptcha:SiteKey");
+
+builder.Services.AddRecaptcha(options =>
+{
+    options.SecretKey = secretKey;
+    options.SiteKey = siteKey;
 });
 
 var app = builder.Build();

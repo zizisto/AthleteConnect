@@ -2,6 +2,8 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
+using AthleteConnect.Application.Interfaces.Recaptcha;
+using AthleteConnect.Domain.Enums;
 using AthleteConnect.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -9,6 +11,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using System;
@@ -32,15 +35,16 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
         private readonly ILogger<RegisterModel> _logger;
         private readonly IEmailSender _emailSender;
         private readonly IConfiguration _configuration;
-        private readonly HttpClient _httpClient;
+        private IRecaptchaExtension _recaptcha;
+
         public RegisterModel(
             UserManager<ApplicationUser> userManager,
             IUserStore<ApplicationUser> userStore,
             SignInManager<ApplicationUser> signInManager,
             ILogger<RegisterModel> logger,
             IEmailSender emailSender,
-            IConfiguration configuration, 
-            HttpClient httpClient)
+            IConfiguration configuration,
+            IRecaptchaExtension recaptcha)
         {
             _userManager = userManager;
             _userStore = userStore;
@@ -49,7 +53,7 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
             _logger = logger;
             _emailSender = emailSender;
             _configuration = configuration;
-            _httpClient = httpClient;
+            _recaptcha = recaptcha;
         }
 
         /// <summary>
@@ -71,6 +75,9 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
         /// </summary>
         public IList<AuthenticationScheme> ExternalLogins { get; set; }
 
+        // Replace the invalid declaration of excludedRoles with a valid field declaration
+       
+
         /// <summary>
         ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
         ///     directly from your code. This API may change or be removed in future releases.
@@ -82,16 +89,16 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
             [Required]
-            [Display(Name = "Name")]
-            public string Name { get; set; }
+            [Display(Name = "FirstName")]
+            public string FirstName { get; set; }
             
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
             [Required]
-            [Display(Name = "Surname")]
-            public string Surname { get; set; }
+            [Display(Name = "LastName")]
+            public string LastName { get; set; }
             
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
@@ -128,9 +135,10 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
             /// </summary>
             [Required]
             [Display(Name = "Select role")]
-            public string Role { get; set; }
+            public Roles Role { get; set; }
         }
-
+        
+        
 
         public async Task OnGetAsync(string returnUrl = null)
         {
@@ -154,6 +162,9 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
                 {
                     _logger.LogInformation("User created a new account with password.");
 
+                    // Add user to selected role
+                   var addToRole = await _userManager.AddToRoleAsync(user, Input.Role.ToString());
+
                     var userId = await _userManager.GetUserIdAsync(user);
                     var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
                     code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
@@ -164,7 +175,7 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
                         protocol: Request.Scheme);
 
                     await _emailSender.SendEmailAsync(Input.Email, "Confirm your email",
-                        $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
+                        $"Please confirm your account by <a href=\"{HtmlEncoder.Default.Encode(callbackUrl)}\">clicking here</a>.");
 
                     if (_userManager.Options.SignIn.RequireConfirmedAccount)
                     {
@@ -209,33 +220,5 @@ namespace AthleteConnect.Web.Areas.Identity.Pages.Account
             return (IUserEmailStore<ApplicationUser>)_userStore;
         }
 
-
-        [HttpGet("Captcha")]
-        public async Task<bool> GetreCaptchaResponse(string userResponse)
-        {
-            var reCaptchaSecretKey = _configuration["reCaptcha:SecretKey"];
-
-            if (reCaptchaSecretKey != null && userResponse != null)
-            {
-                var content = new FormUrlEncodedContent(new Dictionary<string, string>
-                {
-                    {"secret", reCaptchaSecretKey },
-                    {"response", userResponse }
-                });
-                var response = await _httpClient.PostAsync("https://www.google.com/recaptcha/api/siteverify", content);
-                if (response.IsSuccessStatusCode)
-                {
-                    var result = await response.Content.ReadFromJsonAsync<reCaptchaResponse>();
-                    return result.Success;
-                }
-            }
-            return false;
-        }
-
-        public class reCaptchaResponse
-        {
-            public bool Success { get; set; }
-            public string[] ErrorCodes { get; set; }
-        }
     }
 }
